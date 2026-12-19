@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797680422220,
+      "tag": "0000_fuzzy_karma",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797692764904,
+      "tag": "0001_smart_korg",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797696475769,
+      "tag": "0002_powerful_ultimo",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797696933963,
+      "tag": "0003_fearless_shinobi_shaw",
+      "breakpoints": true
+    }
+  ]
+}

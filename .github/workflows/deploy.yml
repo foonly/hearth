@@ -1,0 +1,101 @@
+name: Deploy Hearth
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-hearth-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Build standalone app & migrator
+        env:
+          NEXT_PUBLIC_APP_URL: https://hearth.uplink.fi
+        run: |
+          pnpm build
+          pnpm build:migrator
+
+      - name: Stage release artifacts
+        run: |
+          rm -rf release
+          mkdir -p release/.next/static release/public release/drizzle
+          cp -r .next/standalone/. release/
+          cp -r .next/static/. release/.next/static/
+          cp -r public/. release/public/
+          cp -r drizzle/. release/drizzle/
+          cp dist/migrate.cjs release/migrate.cjs
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts
+
+      - name: Sync release to server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          rsync -az --delete \
+            -e "ssh -i ~/.ssh/deploy_key" \
+            release/ "${SSH_USER}@${SSH_HOST}:/opt/hearth/app/"
+
+      - name: Run migrations, restart service, and verify health
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key "${SSH_USER}@${SSH_HOST}" <<'EOF'
+            set -euo pipefail
+            cd /opt/hearth/app
+            set -a
+            source /opt/hearth/.env
+            set +a
+            node /opt/hearth/app/migrate.cjs
+            sudo systemctl restart hearth.service
+            for i in $(seq 1 15); do
+              if curl -fsS http://127.0.0.1:3100/api/health > /dev/null; then
+                echo "Healthcheck passed!"
+                exit 0
+              fi
+              sleep 1
+            done
+            echo "Healthcheck failed!" >&2
+            sudo systemctl status hearth.service --no-pager || true
+            exit 1
+          EOF

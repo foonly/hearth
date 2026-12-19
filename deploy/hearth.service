@@ -1,0 +1,23 @@
+[Unit]
+Description=Hearth Family & Personal Tracking Web App
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=hearth
+Group=hearth
+WorkingDirectory=/opt/hearth/app
+EnvironmentFile=/opt/hearth/.env
+Environment=NODE_ENV=production
+Environment=HOSTNAME=127.0.0.1
+Environment=PORT=3100
+ExecStart=/usr/bin/node /opt/hearth/app/server.js
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=hearth
+
+[Install]
+WantedBy=multi-user.target

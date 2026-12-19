@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "enabled_personal_modules" jsonb DEFAULT '["workouts","weight"]'::jsonb NOT NULL;
