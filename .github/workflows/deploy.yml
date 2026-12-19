@@ -83,9 +83,6 @@ jobs:
           ssh -i ~/.ssh/deploy_key "${SSH_USER}@${SSH_HOST}" <<'EOF'
             set -euo pipefail
             cd /opt/hearth/app
-            set -a
-            source /opt/hearth/.env
-            set +a
             node /opt/hearth/app/migrate.cjs
             sudo systemctl restart hearth.service
             for i in $(seq 1 15); do
