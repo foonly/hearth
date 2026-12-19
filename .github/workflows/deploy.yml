@@ -80,19 +80,24 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
         run: |
-          ssh -i ~/.ssh/deploy_key "${SSH_USER}@${SSH_HOST}" <<'EOF'
+          ssh -i ~/.ssh/deploy_key "${SSH_USER}@${SSH_HOST}" 'bash -s' <<'EOF'
             set -euo pipefail
             cd /opt/hearth/app
             node /opt/hearth/app/migrate.cjs
             sudo systemctl restart hearth.service
+            HEALTHY=0
             for i in $(seq 1 15); do
-              if curl -fsS http://127.0.0.1:3100/api/health > /dev/null; then
-                echo "Healthcheck passed!"
-                exit 0
+              if curl -fsS http://127.0.0.1:3100/api/health >/dev/null 2>&1; then
+                HEALTHY=1
+                break
               fi
               sleep 1
             done
-            echo "Healthcheck failed!" >&2
-            sudo systemctl status hearth.service --no-pager || true
-            exit 1
+            if [[ "$HEALTHY" -eq 1 ]]; then
+              echo "Healthcheck passed!"
+            else
+              echo "Healthcheck failed!" >&2
+              sudo systemctl status hearth.service --no-pager || true
+              exit 1
+            fi
           EOF
